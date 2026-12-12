@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A play triangle over a "motion" arc: still frame -> smooth playback. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- play triangle -->
+    <path
+        android:fillColor="#56C8FF"
+        android:pathData="M44,34 L74,54 L44,74 Z" />
+    <!-- two echo triangles behind, for the interpolation hint -->
+    <path
+        android:fillColor="#3356C8FF"
+        android:pathData="M36,40 L54,54 L36,68 Z" />
+    <path
+        android:fillColor="#FF8A60"
+        android:pathData="M30,92 h16 v3 h-16 z"
+        android:strokeWidth="0" />
+</vector>

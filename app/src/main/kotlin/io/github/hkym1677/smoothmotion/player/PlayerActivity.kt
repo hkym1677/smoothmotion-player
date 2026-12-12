@@ -1,8 +1,10 @@
 package io.github.hkym1677.smoothmotion.player
 
 import android.app.AlertDialog
+import android.Manifest
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
@@ -18,6 +20,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.MediaItem
@@ -84,6 +87,9 @@ class PlayerActivity : ComponentActivity() {
 
     private val pickVideo = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
+            // Drop the previous video's grant first: persisted grants have a
+            // hard per-app cap (~128), after which new takes fail silently.
+            preferences.getString(KEY_LAST_URI, null)?.let(Uri::parse)?.let(::releasePersisted)
             persist(uri)
             preferences.edit().putString(KEY_LAST_URI, uri.toString()).apply()
             externalSubtitle = null
@@ -118,14 +124,35 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    /** Releases a persisted read grant if we still hold it. */
+    private fun releasePersisted(uri: Uri) {
+        runCatching {
+            contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
+    /** True if [uri] still has a persisted read grant (survives the backup restore gap). */
+    private fun hasPersistedGrant(uri: Uri): Boolean =
+        contentResolver.persistedUriPermissions.any {
+            it.uri == uri && it.isReadPermission
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        // 1. Build the player.
-        player = ExoPlayer.Builder(this).build()
+        // 1. Build the player. Audio focus + becoming noisy mean we pause for
+        //    calls, duck for other apps, and stop when headphones are pulled —
+        //    without them the device keeps blasting music over everything.
+        player = ExoPlayer.Builder(this)
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).build(),
+                /* handleAudioFocus = */ true,
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .build()
 
         // 2. Install before the first prepare(). Off is one texture copy per
         //    frame, so toggling never needs a new player.
@@ -152,13 +179,49 @@ class PlayerActivity : ComponentActivity() {
         // 4. Play whatever we were handed, or the last video.
         val fromIntent = intent?.data
         val last = preferences.getString(KEY_LAST_URI, null)?.let(Uri::parse)
-        (fromIntent ?: last)?.let(::play)
+        // A backup restore carries the URI string but not the system grant, so
+        // check it is still valid before trying to open it.
+        val restore = when {
+            fromIntent != null -> fromIntent
+            last != null && hasPersistedGrant(last) -> last
+            else -> {
+                if (last != null) preferences.edit().remove(KEY_LAST_URI).apply()
+                null
+            }
+        }
+        (restore)?.let(::play)
+    }
+
+    /** Asks for the storage permission the folder playlist needs; ignores the answer. */
+    private val requestMediaPermission =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { /* proceed either way */ }
+
+    private fun mediaPermission(): String =
+        if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_VIDEO
+        else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    private fun hasMediaPermission(): Boolean =
+        checkSelfPermission(mediaPermission()) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Opens the file picker. Asks for the media-read permission first so the
+     * folder playlist can actually see sibling files; if the user declines,
+     * playback still works, the playlist just contains the one file.
+     */
+    private fun pickVideoWithPermission() {
+        if (hasMediaPermission()) {
+            pickVideo.launch(arrayOf("video/*"))
+        } else {
+            requestMediaPermission.launch(arrayOf(mediaPermission()))
+            // Do not block on the dialog: the picker works without the grant.
+            pickVideo.launch(arrayOf("video/*"))
+        }
     }
 
     private fun setUpControls() {
         binding.backButton.setOnClickListener { finish() }
 
-        binding.pickTool.setOnClickListener { pickVideo.launch(arrayOf("video/*")) }
+        binding.pickTool.setOnClickListener { pickVideoWithPermission() }
         binding.frameRateTool.setOnClickListener { showFrameRateMenu() }
         binding.speedTool.setOnClickListener { showSpeedMenu() }
         binding.resizeTool.setOnClickListener { showResizeMenu() }
@@ -1130,9 +1193,11 @@ class PlayerActivity : ComponentActivity() {
     /**
      * All videos that live in the same folder as [current].
      *
-     * The folder is identified by RELATIVE_PATH, not by parsing the content URI:
-     * a MediaStore URI's last path segment is the numeric row id, so comparing
-     * those would never match and sorting by them would be meaningless.
+     * The folder is identified per API level: on Android 10+ by RELATIVE_PATH,
+     * on older releases by the parent of the DATA path (RELATIVE_PATH did not
+     * exist before API 29, and querying it there throws). The MediaStore URI's
+     * own last path segment is a numeric row id, never a file name, so it is
+     * not used for matching or display.
      *
      * If the query cannot run (no READ_MEDIA_VIDEO / READ_EXTERNAL_STORAGE
      * permission, or the file came in through a picker grant that MediaStore
@@ -1141,51 +1206,86 @@ class PlayerActivity : ComponentActivity() {
     private fun querySiblingVideos(current: Uri): List<Uri> {
         val out = mutableListOf<Uri>()
         runCatching {
-            // 1. Find the folder of the current item.
-            var currentPath: String? = null
-            contentResolver.query(
-                current,
-                arrayOf(android.provider.MediaStore.Video.Media.RELATIVE_PATH),
-                null, null, null,
-            )?.use { c ->
-                if (c.moveToFirst()) currentPath = c.getString(0)
+            if (Build.VERSION.SDK_INT >= 29) {
+                querySiblingsByRelativePath(current, out)
+            } else {
+                querySiblingsByDataPath(current, out)
             }
-
-            if (currentPath == null) {
-                // Not a MediaStore row we can read: only the current file.
-                out.add(current)
-                return@runCatching
-            }
-
-            // 2. Every video in that folder, alphabetically by display name so
-            //    "第 2 集" sorts before "第 10 集" the way a person expects.
-            contentResolver.query(
-                android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                arrayOf(
-                    android.provider.MediaStore.Video.Media._ID,
-                    android.provider.MediaStore.Video.Media.DISPLAY_NAME,
-                ),
-                android.provider.MediaStore.Video.Media.RELATIVE_PATH + " = ?",
-                arrayOf(currentPath),
-                android.provider.MediaStore.Video.Media.DISPLAY_NAME + " ASC",
-            )?.use { c ->
-                val idCol = c.getColumnIndexOrThrow(android.provider.MediaStore.Video.Media._ID)
-                while (c.moveToNext()) {
-                    val id = c.getLong(idCol)
-                    out.add(
-                        android.content.ContentUris.withAppendedId(
-                            android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id
-                        )
-                    )
-                }
-            }
-
-            // 3. The file we were handed must always be playable, even when it
-            //    is not a MediaStore row itself.
+            // The file we were handed must always be playable, even when it is
+            // not a MediaStore row itself.
             if (out.isEmpty()) out.add(current)
         }
         if (out.isEmpty()) out.add(current)
         return out
+    }
+
+    /** Android 10+: group by RELATIVE_PATH. */
+    private fun querySiblingsByRelativePath(current: Uri, out: MutableList<Uri>) {
+        var currentPath: String? = null
+        contentResolver.query(
+            current,
+            arrayOf(android.provider.MediaStore.Video.Media.RELATIVE_PATH),
+            null, null, null,
+        )?.use { c -> if (c.moveToFirst()) currentPath = c.getString(0) }
+        if (currentPath == null) return
+
+        contentResolver.query(
+            android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+            arrayOf(android.provider.MediaStore.Video.Media._ID),
+            android.provider.MediaStore.Video.Media.RELATIVE_PATH + " = ?",
+            arrayOf(currentPath),
+            android.provider.MediaStore.Video.Media.DISPLAY_NAME + " ASC",
+        )?.use { c ->
+            val idCol = c.getColumnIndexOrThrow(android.provider.MediaStore.Video.Media._ID)
+            while (c.moveToNext()) {
+                out.add(
+                    android.content.ContentUris.withAppendedId(
+                        android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                        c.getLong(idCol),
+                    )
+                )
+            }
+        }
+    }
+
+    /** Android 9 and below: group by the parent directory of the DATA path. */
+    @Suppress("DEPRECATION")
+    private fun querySiblingsByDataPath(current: Uri, out: MutableList<Uri>) {
+        var parent: String? = null
+        contentResolver.query(
+            current,
+            arrayOf(android.provider.MediaStore.Video.Media.DATA),
+            null, null, null,
+        )?.use { c ->
+            if (c.moveToFirst()) {
+                c.getString(0)?.let { parent = java.io.File(it).parent }
+            }
+        }
+        if (parent == null) return
+
+        contentResolver.query(
+            android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+            arrayOf(
+                android.provider.MediaStore.Video.Media._ID,
+                android.provider.MediaStore.Video.Media.DATA,
+            ),
+            null, null,
+            android.provider.MediaStore.Video.Media.DISPLAY_NAME + " ASC",
+        )?.use { c ->
+            val idCol = c.getColumnIndexOrThrow(android.provider.MediaStore.Video.Media._ID)
+            val dataCol = c.getColumnIndexOrThrow(android.provider.MediaStore.Video.Media.DATA)
+            while (c.moveToNext()) {
+                val data = c.getString(dataCol) ?: continue
+                if (java.io.File(data).parent == parent) {
+                    out.add(
+                        android.content.ContentUris.withAppendedId(
+                            android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                            c.getLong(idCol),
+                        )
+                    )
+                }
+            }
+        }
     }
 
     private fun isVideoName(name: String): Boolean {
@@ -1257,7 +1357,7 @@ class PlayerActivity : ComponentActivity() {
             toast("播放列表为空")
             return
         }
-        val names = folderPlaylist.map { it.lastPathSegment?.substringAfterLast('/') ?: "?" }
+        val names = folderPlaylist.map(::displayNameOf)
         showDimless {
             setTitle(R.string.playlist)
             setSingleChoiceItems(names.toTypedArray(), playlistIndex) { dialog, which ->
@@ -1266,6 +1366,24 @@ class PlayerActivity : ComponentActivity() {
                 dialog.dismiss()
             }
         }
+    }
+
+    /**
+     * A human-readable name for a playlist entry. For MediaStore items the URI
+     * tail is a numeric row id, so ask the store for DISPLAY_NAME; fall back to
+     * the last path segment for plain file URIs.
+     */
+    private fun displayNameOf(uri: Uri): String {
+        runCatching {
+            contentResolver.query(
+                uri,
+                arrayOf(android.provider.MediaStore.Video.Media.DISPLAY_NAME),
+                null, null, null,
+            )?.use { c ->
+                if (c.moveToFirst()) c.getString(0)?.let { return it }
+            }
+        }
+        return uri.lastPathSegment?.substringAfterLast('/') ?: "?"
     }
 
     /** Best-effort guess from the file name; Media3 sniffs the rest. */
