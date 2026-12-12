@@ -5,15 +5,22 @@ plugins {
 }
 
 android {
-    namespace = "io.github.ivorisnoob.smoothmotion.player"
+    namespace = "io.github.hkym1677.smoothmotion.player"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "io.github.ivorisnoob.smoothmotion.player"
+        // This app is published by hkym1677, not by the upstream library
+        // author. Using the upstream's reverse-domain here would show their
+        // identity as the app's package owner on every device it is installed
+        // on, and would collide if upstream ever ships an app module too.
+        applicationId = "io.github.hkym1677.smoothmotion.player"
         minSdk = 24
         targetSdk = 36
+        // Version the app on its own schedule. Tying versionName to the
+        // library's version meant our own changes never bumped it, and a
+        // released build could not be updated over the top.
         versionCode = 1
-        versionName = providers.gradleProperty("smoothmotion.version").get()
+        versionName = "0.1.0"
     }
 
     // Single Activity + ViewBinding; no Compose, no Hilt (docs/TRAPS.md keeps

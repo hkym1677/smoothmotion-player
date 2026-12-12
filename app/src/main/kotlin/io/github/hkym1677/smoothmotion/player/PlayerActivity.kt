@@ -1,4 +1,4 @@
-package io.github.ivorisnoob.smoothmotion.player
+package io.github.hkym1677.smoothmotion.player
 
 import android.app.AlertDialog
 import android.content.Intent
@@ -19,6 +19,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
@@ -29,7 +30,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import io.github.ivorisnoob.smoothmotion.media3.FrameInterpolationStatus
 import io.github.ivorisnoob.smoothmotion.media3.SmoothMotion
 import io.github.ivorisnoob.smoothmotion.media3.SmoothMotionConfig
-import io.github.ivorisnoob.smoothmotion.player.databinding.ActivityPlayerBinding
+import io.github.hkym1677.smoothmotion.player.databinding.ActivityPlayerBinding
 import io.github.ivorisnoob.smoothmotion.ui.bindSmoothMotion
 import io.github.ivorisnoob.smoothmotion.ui.unbindSmoothMotion
 
@@ -94,9 +95,21 @@ class PlayerActivity : ComponentActivity() {
         if (uri != null) {
             persist(uri)
             externalSubtitle = uri
-            currentVideo?.let(::play)
+            currentVideo?.let { video ->
+                // Switching subtitles rebuilds the MediaItem; remember where we
+                // were so the picture does not jump back to 00:00.
+                val resumeAt = player.currentPosition
+                val wasPlaying = player.isPlaying
+                play(video)
+                pendingResumePosition = resumeAt
+                pendingResumePlay = wasPlaying
+            }
         }
     }
+
+    /** Position to restore once the next item is ready, consumed by the listener. */
+    private var pendingResumePosition: Long = 0L
+    private var pendingResumePlay: Boolean = false
 
     private fun persist(uri: Uri) {
         // Without this the grant dies with the process and the next launch cannot read the file.
@@ -241,10 +254,28 @@ class PlayerActivity : ComponentActivity() {
                 if (isPlaying) scheduleHide() else ui.removeCallbacks(hideChrome)
             }
 
+            override fun onPlayerError(error: PlaybackException) {
+                // A stale URI grant or a moved/deleted file lands here: the
+                // player just goes idle, so without this the screen sits black
+                // at 00:00 with no explanation.
+                statusOverride = "文件不可读，请重新选视频"
+                renderStatus(smoothMotion.status.value)
+                toast("无法读取这个视频，可能已被移动或授权已过期")
+                preferences.edit().remove(KEY_LAST_URI).apply()
+            }
+
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) {
                     binding.durationText.text = formatTime(player.duration)
                     binding.seekBar.max = player.duration.toInt().coerceAtLeast(0)
+                    // A subtitle swap rebuilds the item; land back where the
+                    // viewer was instead of at the start.
+                    if (pendingResumePosition > 0L) {
+                        player.seekTo(pendingResumePosition)
+                        pendingResumePosition = 0L
+                        if (pendingResumePlay) player.play()
+                        pendingResumePlay = false
+                    }
                 }
                 if (state == Player.STATE_ENDED) {
                     // Repeat one restarts the same file; the other modes hand
@@ -260,16 +291,22 @@ class PlayerActivity : ComponentActivity() {
         })
         // One ticker drives both the position label and the bar; a listener on
         // the player would not fire often enough to look smooth.
-        ui.post(object : Runnable {
-            override fun run() {
-                if (!scrubbing && player.isPlaying) {
-                    val position = player.currentPosition
-                    binding.positionText.text = formatTime(position)
-                    binding.seekBar.progress = position.toInt()
-                }
-                ui.postDelayed(this, PROGRESS_INTERVAL_MS)
+        ui.post(progressTicker)
+    }
+
+    /**
+     * Ticks the progress bar while the activity is visible. Stopped in
+     * [onStop] so it does not keep waking the UI thread in the background.
+     */
+    private val progressTicker = object : Runnable {
+        override fun run() {
+            if (!scrubbing && player.isPlaying) {
+                val position = player.currentPosition
+                binding.positionText.text = formatTime(position)
+                binding.seekBar.progress = position.toInt()
             }
-        })
+            ui.postDelayed(this, PROGRESS_INTERVAL_MS)
+        }
     }
 
     // ---- Chrome visibility ----------------------------------------------
@@ -421,7 +458,7 @@ class PlayerActivity : ComponentActivity() {
         val order = currentToolOrder()
         val labels = order.map(::toolLabel).toTypedArray()
         showDimless {
-            setTitle("工具栏排序（长按行可上下移动太复杂，用箭头调整）")
+            setTitle("工具栏排序（点一项上移）")
             setItems(labels) { _, which ->
                 // Tapping a row moves it up one place; that is the whole
                 // interaction and it needs no second dialog.
@@ -550,10 +587,17 @@ class PlayerActivity : ComponentActivity() {
         val group = player.currentTracks.groups
             .filter { it.type == C.TRACK_TYPE_TEXT }
             .getOrNull(index) ?: return
+        // `index` is the group; the override needs the track's position inside
+        // that group. Hardcoding 0 always picked the first track of a group
+        // that may carry several (signs + dialogue, for example).
+        // Taking all tracks of the group and letting the selector choose avoids
+        // depending on Group#isTrackSupported, which newer Media3 versions
+        // removed from the public surface.
+        val allTracks = IntArray(group.length) { it }
         player.trackSelectionParameters = player.trackSelectionParameters
             .buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, 0))
+            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, allTracks))
             .build()
     }
 
@@ -1031,6 +1075,15 @@ class PlayerActivity : ComponentActivity() {
             }
             .build()
         player.setMediaItem(item)
+        // "Subtitles off" disables the TEXT track type, and that parameter
+        // survives across media items. Re-enable it here so an external or
+        // embedded subtitle actually shows up after picking one.
+        if (player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)) {
+            player.trackSelectionParameters = player.trackSelectionParameters
+                .buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .build()
+        }
         player.prepare()
         player.play()
     }
@@ -1074,34 +1127,64 @@ class PlayerActivity : ComponentActivity() {
         return result
     }
 
+    /**
+     * All videos that live in the same folder as [current].
+     *
+     * The folder is identified by RELATIVE_PATH, not by parsing the content URI:
+     * a MediaStore URI's last path segment is the numeric row id, so comparing
+     * those would never match and sorting by them would be meaningless.
+     *
+     * If the query cannot run (no READ_MEDIA_VIDEO / READ_EXTERNAL_STORAGE
+     * permission, or the file came in through a picker grant that MediaStore
+     * cannot index), this quietly degrades to a single-entry playlist.
+     */
     private fun querySiblingVideos(current: Uri): List<Uri> {
         val out = mutableListOf<Uri>()
         runCatching {
-            val projection = arrayOf(
-                android.provider.MediaStore.Video.Media._ID,
-                android.provider.MediaStore.Video.Media.DISPLAY_NAME,
-                android.provider.MediaStore.Video.Media.RELATIVE_PATH,
-            )
+            // 1. Find the folder of the current item.
+            var currentPath: String? = null
+            contentResolver.query(
+                current,
+                arrayOf(android.provider.MediaStore.Video.Media.RELATIVE_PATH),
+                null, null, null,
+            )?.use { c ->
+                if (c.moveToFirst()) currentPath = c.getString(0)
+            }
+
+            if (currentPath == null) {
+                // Not a MediaStore row we can read: only the current file.
+                out.add(current)
+                return@runCatching
+            }
+
+            // 2. Every video in that folder, alphabetically by display name so
+            //    "第 2 集" sorts before "第 10 集" the way a person expects.
             contentResolver.query(
                 android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                projection, null, null,
+                arrayOf(
+                    android.provider.MediaStore.Video.Media._ID,
+                    android.provider.MediaStore.Video.Media.DISPLAY_NAME,
+                ),
+                android.provider.MediaStore.Video.Media.RELATIVE_PATH + " = ?",
+                arrayOf(currentPath),
                 android.provider.MediaStore.Video.Media.DISPLAY_NAME + " ASC",
             )?.use { c ->
                 val idCol = c.getColumnIndexOrThrow(android.provider.MediaStore.Video.Media._ID)
-                val nameCol = c.getColumnIndexOrThrow(android.provider.MediaStore.Video.Media.DISPLAY_NAME)
-                val currentName = current.lastPathSegment?.substringAfterLast('/')
                 while (c.moveToNext()) {
-                    val name = c.getString(nameCol) ?: continue
                     val id = c.getLong(idCol)
-                    val itemUri = android.content.ContentUris.withAppendedId(
-                        android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id
+                    out.add(
+                        android.content.ContentUris.withAppendedId(
+                            android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id
+                        )
                     )
-                    if (name == currentName || true) {
-                        out.add(itemUri)
-                    }
                 }
             }
+
+            // 3. The file we were handed must always be playable, even when it
+            //    is not a MediaStore row itself.
+            if (out.isEmpty()) out.add(current)
         }
+        if (out.isEmpty()) out.add(current)
         return out
     }
 
@@ -1205,8 +1288,17 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // The ticker is removed in onStop; put it back when visible again.
+        ui.removeCallbacks(progressTicker)
+        ui.post(progressTicker)
+    }
+
     override fun onStop() {
         player.pause()
+        // Do not keep the 4 Hz progress ticker alive behind another app.
+        ui.removeCallbacks(progressTicker)
         super.onStop()
     }
 
