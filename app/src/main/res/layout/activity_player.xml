@@ -1,0 +1,437 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  XPlayer-style player UI.
+
+  PlayerView's own controller is switched off (use_controller=false): it draws
+  its seek bar and buttons at the bottom, which collided with our panel. This
+  layout owns the whole chrome instead, split into three bands:
+
+    top     - back arrow, file name, status line (always visible in portrait,
+              auto-hiding in landscape along with the rest)
+    tools   - round icon buttons: frame rate, speed, resize, subtitle, audio,
+              orientation, settings
+    bottom  - seek bar with two time codes, then prev / rewind / play /
+              forward / next
+
+  Every band is inside one `chrome` container, so showing and hiding the UI is
+  a single visibility toggle.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF000000">
+
+    <androidx.media3.ui.PlayerView
+        android:id="@+id/playerView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#FF000000"
+        app:resize_mode="fit"
+        app:show_buffering="when_playing"
+        app:use_controller="false" />
+
+    <LinearLayout
+        android:id="@+id/chrome"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <!-- Top bar -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_gradient_top"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="8dp">
+
+            <ImageView
+                android:id="@+id/backButton"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/back"
+                android:padding="10dp"
+                android:src="@drawable/ic_back" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:paddingStart="4dp">
+
+                <TextView
+                    android:id="@+id/titleText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="middle"
+                    android:maxLines="1"
+                    android:text="@string/app_name"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/statusText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:text="@string/status_idle"
+                    android:textColor="#FF9BE7A0"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+
+
+            <!-- Playlist of the current folder. -->
+            <ImageView
+                android:id="@+id/playlistButton"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/playlist"
+                android:padding="10dp"
+                android:src="@drawable/ic_playlist" />
+        </LinearLayout>
+
+        <!-- Tool row: round icon buttons with a label under each. -->
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="8dp"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/toolRow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/pickTool"
+                    android:tag="pickTool"
+                    style="@style/ToolItem">
+                    <ImageView
+                        style="@style/ToolIcon"
+                        android:contentDescription="@string/pick_video"
+                        android:src="@drawable/ic_play" />
+                    <TextView
+                        style="@style/ToolLabel"
+                        android:text="@string/pick_video" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/frameRateTool"
+                    android:tag="frameRateTool"
+                    style="@style/ToolItem">
+                    <ImageView
+                        style="@style/ToolIcon"
+                        android:contentDescription="@string/frame_rate"
+                        android:src="@drawable/ic_forward" />
+                    <TextView
+                        android:id="@+id/frameRateLabel"
+                        style="@style/ToolLabel"
+                        android:text="@string/frame_rate" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/speedTool"
+                    android:tag="speedTool"
+                    style="@style/ToolItem">
+                    <ImageView
+                        style="@style/ToolIcon"
+                        android:contentDescription="@string/speed"
+                        android:src="@drawable/ic_rewind" />
+                    <TextView
+                        android:id="@+id/speedLabel"
+                        style="@style/ToolLabel"
+                        android:text="@string/speed" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/resizeTool"
+                    android:tag="resizeTool"
+                    style="@style/ToolItem">
+                    <ImageView
+                        style="@style/ToolIcon"
+                        android:contentDescription="@string/resize_mode"
+                        android:src="@drawable/ic_orientation" />
+                    <TextView
+                        style="@style/ToolLabel"
+                        android:text="@string/resize_mode" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/subtitleTool"
+                    android:tag="subtitleTool"
+                    style="@style/ToolItem">
+                    <ImageView
+                        style="@style/ToolIcon"
+                        android:contentDescription="@string/subtitle"
+                        android:src="@drawable/ic_subtitle" />
+                    <TextView
+                        style="@style/ToolLabel"
+                        android:text="@string/subtitle" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/audioTool"
+                    android:tag="audioTool"
+                    style="@style/ToolItem">
+                    <ImageView
+                        style="@style/ToolIcon"
+                        android:contentDescription="@string/audio_track"
+                        android:src="@drawable/ic_audio" />
+                    <TextView
+                        style="@style/ToolLabel"
+                        android:text="@string/audio_track" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/orientationTool"
+                    android:tag="orientationTool"
+                    style="@style/ToolItem">
+                    <ImageView
+                        style="@style/ToolIcon"
+                        android:contentDescription="@string/orientation"
+                        android:src="@drawable/ic_rotate" />
+                    <TextView
+                        android:id="@+id/orientationLabel"
+                        style="@style/ToolLabel"
+                        android:text="@string/orientation" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/playModeTool"
+                    android:tag="playModeTool"
+                    style="@style/ToolItem">
+                    <ImageView
+                        android:id="@+id/playModeIcon"
+                        style="@style/ToolIcon"
+                        android:contentDescription="@string/play_mode"
+                        android:src="@drawable/ic_repeat_one" />
+                    <TextView
+                        android:id="@+id/playModeLabel"
+                        style="@style/ToolLabel"
+                        android:text="@string/mode_auto_next" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/moreTool"
+                    android:tag="moreTool"
+                    style="@style/ToolItem">
+                    <ImageView
+                        style="@style/ToolIcon"
+                        android:contentDescription="@string/more"
+                        android:src="@drawable/ic_settings" />
+                    <TextView
+                        style="@style/ToolLabel"
+                        android:text="@string/more" />
+                </LinearLayout>
+            </LinearLayout>
+        </HorizontalScrollView>
+
+        <!-- The empty middle band. It is clickable so a tap here hides the chrome
+             again; without this the full-screen chrome container swallows the
+             touch and the root's listener never sees it. -->
+        <View
+            android:id="@+id/chromeSpacer"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="false" />
+
+        <!-- Bottom bar: seek bar, then transport controls.
+             The row is deliberately lean. An earlier version had a lock
+             button, two spacers, five transport buttons and a speed chip,
+             which together were wider than the screen in portrait and pushed
+             the chip off the right edge. The lock now lives in the top bar. -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_gradient_bottom"
+            android:orientation="vertical"
+            android:paddingHorizontal="10dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/positionText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="00:00"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="12sp" />
+
+                <SeekBar
+                    android:id="@+id/seekBar"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:paddingHorizontal="8dp" />
+
+                <TextView
+                    android:id="@+id/durationText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="00:00"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <!-- Lock sits at the far left of the bar, per the reference. -->
+                <ImageView
+                    android:id="@+id/lockButton"
+                    style="@style/TransportButton"
+                    android:contentDescription="@string/lock"
+                    android:src="@drawable/ic_unlock" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="horizontal">
+
+                <!-- Back 10 s -->
+                <ImageView
+                    android:id="@+id/rewindButton"
+                    style="@style/TransportButton"
+                    android:contentDescription="@string/rewind"
+                    android:src="@drawable/ic_fast_rewind" />
+
+                <!-- Previous episode -->
+                <ImageView
+                    android:id="@+id/prevButton"
+                    style="@style/TransportButton"
+                    android:contentDescription="@string/prev"
+                    android:src="@drawable/ic_prev" />
+
+                <ImageView
+                    android:id="@+id/playPauseButton"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:layout_marginHorizontal="6dp"
+                    android:background="@drawable/bg_circle"
+                    android:contentDescription="@string/play_pause"
+                    android:padding="13dp"
+                    android:src="@drawable/ic_play" />
+
+                <!-- Next episode -->
+                <ImageView
+                    android:id="@+id/nextButton"
+                    style="@style/TransportButton"
+                    android:contentDescription="@string/next"
+                    android:src="@drawable/ic_next" />
+
+                <!-- Forward 10 s -->
+                <ImageView
+                    android:id="@+id/forwardButton"
+                    style="@style/TransportButton"
+                    android:contentDescription="@string/forward"
+                    android:src="@drawable/ic_fast_forward" />
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/lockButtonRight"
+                    style="@style/TransportButton"
+                    android:contentDescription="@string/lock"
+                    android:src="@drawable/ic_unlock" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+
+
+
+    <!--
+      The lock button lives outside `chrome`, so it can outlive the controls:
+      while locked, tapping the video shows just this button, and tapping it
+      hides again (or unlocks with a long-ish press is not needed — the
+      button is the only way in and out). It sits at the bottom centre in both
+      orientations, matching the reference player.
+    -->
+<FrameLayout
+        android:id="@+id/lockOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone">
+
+        <!-- Locked: tapping the video shows these two, centred left and right. -->
+        <ImageView
+            android:id="@+id/lockOverlayLeft"
+            style="@style/LockButton"
+            android:layout_gravity="center_vertical|start"
+            android:layout_marginStart="24dp"
+            android:contentDescription="@string/unlock"
+            android:src="@drawable/ic_lock" />
+
+        <ImageView
+            android:id="@+id/lockOverlayRight"
+            style="@style/LockButton"
+            android:layout_gravity="center_vertical|end"
+            android:layout_marginEnd="24dp"
+            android:contentDescription="@string/unlock"
+            android:src="@drawable/ic_lock" />
+    </FrameLayout>
+
+
+    <!--
+      The boost indicator, drawn the way Bilibili does it: a small dark pill
+      with motion chevrons and the speed. It fades and scales in when the hold
+      starts and out immediately when it ends (0.1s), driven from code.
+    -->
+    <LinearLayout
+        android:id="@+id/boostIndicator"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="72dp"
+        android:alpha="0"
+        android:background="@drawable/bg_boost_pill"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="7dp"
+        android:visibility="invisible">
+
+        <TextView
+            android:id="@+id/boostChevrons"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:letterSpacing="-0.15"
+            android:text="›››"
+            android:textColor="#FFFFFFFF"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/boostText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="2.0X"
+            android:textColor="#FFFFFFFF"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+</FrameLayout>

@@ -1,0 +1,24 @@
+# 统一换行，避免 Windows 用户 clone 后整个仓库显示被改动
+* text=auto eol=lf
+
+# 二进制文件不做换行转换
+*.png binary
+*.jpg binary
+*.jks binary
+*.keystore binary
+*.apk binary
+*.jar binary
+*.ttf binary
+*.ttc binary
+
+# 脚本保持 LF
+*.sh text eol=lf
+gradlew text eol=lf
+
+# Windows 脚本保持 CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 让 GitHub 语言统计忽略无关文件
+*.md linguist-documentation
+app/src/main/res/** linguist-vendored=false

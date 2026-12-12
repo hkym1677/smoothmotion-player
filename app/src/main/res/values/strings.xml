@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Smooth Motion Player</string>
+    <string name="smooth_motion">补帧</string>
+    <string name="pick_video">选视频</string>
+    <string name="diagnose">诊断</string>
+    <string name="subtitle">字幕</string>
+    <string name="audio_track">音轨</string>
+    <string name="speed">倍速</string>
+    <string name="resize_mode">画面</string>
+    <string name="orientation">方向</string>
+    <string name="frame_rate">帧率</string>
+    <string name="more">设置</string>
+    <string name="back">返回</string>
+    <string name="prev">上一段</string>
+    <string name="next">下一段</string>
+    <string name="rewind">后退 10 秒</string>
+    <string name="forward">前进 10 秒</string>
+    <string name="play_pause">播放 / 暂停</string>
+    <string name="lock">锁定屏幕</string>
+    <string name="play_mode">播放模式</string>
+    <string name="playlist">播放列表</string>
+    <string name="mode_repeat_one">单集循环</string>
+    <string name="mode_auto_next">自动下一集</string>
+    <string name="mode_shuffle">随机播放</string>
+    <string name="unlock">解锁</string>
+    <string name="locked_toast">已锁定</string>
+    <string name="unlocked_toast">已解锁</string>
+    <string name="status_idle">未选择视频</string>
+    <string name="unsupported_gpu">这台手机的图形驱动不支持（需要 OpenGL ES 3.2）</string>
+    <string name="no_audio_tracks">这个视频没有音轨</string>
+    <string name="subtitle_off">关闭字幕</string>
+    <string name="subtitle_pick_file">选外挂字幕文件</string>
+</resources>
