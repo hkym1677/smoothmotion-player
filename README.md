@@ -1,7 +1,10 @@
 # Smooth Motion Player
 
 > 24/30fps 番剧实时补帧到 60fps 的安卓本地播放器。
-> **这是 [Ivorisnoob/smoothmotion-android](https://github.com/Ivorisnoob/smoothmotion-android) 的 fork**，插帧引擎来自上游，本仓库在其之上新增了一个完整的播放器 App（`:app` 模块）。
+>
+> **代码主体来自 [Ivorisnoob/smoothmotion-android](https://github.com/Ivorisnoob/smoothmotion-android)（Apache-2.0）**，插帧引擎、Media3 集成层与文档均为上游原样保留；本仓库新增的是 `app/` 模块——一个完整的播放器 App。
+>
+> 详细归属与署名见文末「[目录结构与代码来源](#目录结构与代码来源)」与「[致谢与许可](#致谢与许可)」。
 
 ---
 
@@ -82,23 +85,45 @@
 
 ---
 
-## 目录结构
+## 目录结构与代码来源
 
-| 路径 | 说明 |
-|---|---|
-| `app/` | **本仓库新增的播放器 App**，播放器外壳、UI、交互都在这里 |
-| `smoothmotion-core/` | 插帧引擎核心（来自上游） |
-| `smoothmotion-media3/` | Media3 集成层（来自上游） |
-| `smoothmotion-ui/` | PlayerView 绑定工具（来自上游） |
-| `sample/` | 上游的示例 App（未改动） |
-| `docs/` | 上游的集成文档与运行时陷阱说明 |
+本仓库**不是从零实现的插帧引擎**。代码主体来自上游，仅 `app/` 模块为本仓库新增。请以下表理解各部分的归属：
+
+| 路径 | 说明 | 来源 |
+|---|---|---|
+| `app/` | 播放器 App：界面、字幕、音轨、播放模式、播放列表、锁屏、长按加速、工具栏排序 | **本仓库新增** |
+| `smoothmotion-core/` | 插帧引擎核心 `ComputeMotionEngine.kt` 等 | 上游 Ivorisnoob/smoothmotion-android |
+| `smoothmotion-media3/` | Media3 / ExoPlayer 集成层 | 上游 Ivorisnoob/smoothmotion-android |
+| `smoothmotion-ui/` | PlayerView 绑定工具 | 上游 Ivorisnoob/smoothmotion-android |
+| `sample/` | 上游示例 App，未改动，用作回归基线 | 上游 Ivorisnoob/smoothmotion-android |
+| `docs/` | 集成文档与运行时陷阱说明 | 上游 Ivorisnoob/smoothmotion-android |
+| `LICENSE` / `NOTICE` | Apache-2.0 许可证与版权声明 | 上游，原样保留 |
 
 ---
 
 ## 致谢与许可
 
-- 插帧引擎、集成层、`docs/` 全部来自 [Ivorisnoob/smoothmotion-android](https://github.com/Ivorisnoob/smoothmotion-android)，作者 Ivorisnoob。
-- 本仓库的改动集中在 `app/` 模块：完整的播放器界面、字幕、音轨、播放模式、播放列表、锁屏、长按加速、工具栏排序。
-- 项目沿用上游的 **Apache License 2.0**，详见 [LICENSE](LICENSE)。
+### 插帧引擎
+
+- [Ivorisnoob/smoothmotion-android](https://github.com/Ivorisnoob/smoothmotion-android)，作者 **Ivorisnoob**，Apache License 2.0。
+- 本仓库的插帧引擎、Media3 集成层、`docs/` 与 `sample/` 均直接来自该项目，未修改其算法实现。
+- 本仓库的增量工作集中在 `app/` 模块：完整的播放器界面、字幕（外挂 + 内嵌轨）、多音轨、倍速、B 站式长按加速、播放模式、文件夹播放列表、画面比例、屏幕方向、屏幕锁定、工具栏排序。
+
+### 帧渲染器（间接来自 open-svpflow）
+
+`smoothmotion-core` 中的 **帧渲染器、覆盖与坏区遮罩、场景分类、相位重定时** 这部分代码
+（位于 `ComputeMotionEngine.kt`）来自 [Z1xus/open-svpflow](https://github.com/Z1xus/open-svpflow)
+（commit `a334f02`），Apache License 2.0。
+
+open-svpflow 是 [SmoothVideo Project (SVP)](https://www.svp-team.com/) 的 VapourSynth 插件 **SVPFlow**
+的独立重实现，**不含 SVP 本体代码**。
+
+因此，本项目间接包含 open-svpflow 的代码，一并遵守 Apache License 2.0 的署名要求。
+
+### 许可
+
+- 本项目沿用上游 **Apache License 2.0**，全文见 [LICENSE](LICENSE)。
+- 原始版权声明见 [NOTICE](NOTICE) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)，均原样保留。
+- 如需再分发，请同时保留上述文件与本节署名。
 
 上游文档（集成顺序、运行时陷阱）请直接看 [`docs/INTEGRATION.md`](docs/INTEGRATION.md) 与 [`docs/TRAPS.md`](docs/TRAPS.md)，那里的约束同样适用本仓库。
