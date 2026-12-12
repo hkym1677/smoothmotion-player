@@ -591,9 +591,9 @@ class PlayerActivity : ComponentActivity() {
         // that group. Hardcoding 0 always picked the first track of a group
         // that may carry several (signs + dialogue, for example).
         // Taking all tracks of the group and letting the selector choose avoids
-        // depending on Group#isTrackSupported, which newer Media3 versions
-        // removed from the public surface.
-        val allTracks = IntArray(group.length) { it }
+        // hardcoding a single index. The override takes a List<Int> of track
+        // indices within the group in this Media3 version.
+        val allTracks = (0 until group.length).toList()
         player.trackSelectionParameters = player.trackSelectionParameters
             .buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
