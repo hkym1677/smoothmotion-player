@@ -40,7 +40,7 @@ import io.github.ivorisnoob.smoothmotion.ui.bindSmoothMotion
 import io.github.ivorisnoob.smoothmotion.ui.unbindSmoothMotion
 
 /**
- * A local video player built around Smooth motion, with its own XPlayer-style
+ * A local video player built around Smooth motion, with its own custom
  * chrome.
  *
  * The Smooth motion integration order is the whole story (docs/TRAPS.md):
@@ -1387,7 +1387,7 @@ class PlayerActivity : ComponentActivity() {
     // ---- Dialogs and status ---------------------------------------------
 
     /**
-     * XPlayer-style menu: a rounded dark card over the video, no dim behind it
+     * Menu: a rounded dark card over the video, no dim behind it
      * (a dim darkened the whole picture — the old bug).
      *
      * [checked] marks the current selection; -1 means plain action list.
@@ -1456,7 +1456,7 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    /** Keeps the tool labels showing the current values, XPlayer style. */
+    /** Keeps the tool labels showing the current values, style. */
     private fun updateToolLabels() {
         binding.frameRateLabel.text = "${smoothMotion.maxFps}fps"
         binding.speedLabel.text = "${player.playbackParameters.speed}x"

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- XPlayer-style seek bar: a thin grey track with a light progress fill. -->
+<!-- Seek bar: a thin grey track with a light progress fill. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
         <shape android:shape="rectangle">

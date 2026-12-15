@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  XPlayer-style player UI.
+  Custom player UI.
 
   PlayerView's own controller is switched off (use_controller=false): it draws
   its seek bar and buttons at the bottom, which collided with our panel. This

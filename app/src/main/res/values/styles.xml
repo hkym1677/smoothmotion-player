@@ -51,7 +51,7 @@
 
 
     <!--
-      XPlayer-style dark menu look. The stock AlertDialog theme on this device
+       dark menu look. The stock AlertDialog theme on this device
       is light (white panel, black text), which clashed badly with the
       full-screen dark player. The dialog still uses the platform AlertDialog
       so the code stays small; only the palette is overridden.

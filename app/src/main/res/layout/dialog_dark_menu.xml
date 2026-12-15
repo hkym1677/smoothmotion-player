@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- XPlayer-style dark menu: a rounded dark card with a small caption and a
+<!-- Dark menu: a rounded dark card with a small caption and a
      scrollable column of rows. Rendered by PlayerActivity#showDarkMenu. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
