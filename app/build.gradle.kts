@@ -19,8 +19,8 @@ android {
         // Version the app on its own schedule. Tying versionName to the
         // library's version meant our own changes never bumped it, and a
         // released build could not be updated over the top.
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
     }
 
     // Single Activity + ViewBinding; no Compose, no Hilt (docs/TRAPS.md keeps
