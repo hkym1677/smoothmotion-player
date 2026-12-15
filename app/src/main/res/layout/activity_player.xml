@@ -131,7 +131,7 @@
                     <ImageView
                         style="@style/ToolIcon"
                         android:contentDescription="@string/frame_rate"
-                        android:src="@drawable/ic_forward" />
+                        android:src="@drawable/ic_frame_rate" />
                     <TextView
                         android:id="@+id/frameRateLabel"
                         style="@style/ToolLabel"
@@ -145,7 +145,7 @@
                     <ImageView
                         style="@style/ToolIcon"
                         android:contentDescription="@string/speed"
-                        android:src="@drawable/ic_rewind" />
+                        android:src="@drawable/ic_speed" />
                     <TextView
                         android:id="@+id/speedLabel"
                         style="@style/ToolLabel"

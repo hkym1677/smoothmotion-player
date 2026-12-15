@@ -15,7 +15,9 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.widget.LinearLayout
 import android.widget.SeekBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -438,17 +440,13 @@ class PlayerActivity : ComponentActivity() {
      */
     private fun showFrameRateMenu() {
         val rates = intArrayOf(60, 90, 120)
-        val labels = arrayOf("60 fps", "90 fps", "120 fps")
+        val labels = rates.map { "$it fps" }
         val current = rates.indexOf(smoothMotion.maxFps).coerceAtLeast(0)
-        showDimless {
-            setTitle("目标帧率（屏幕 ${currentScreenHz()}Hz）")
-            setSingleChoiceItems(labels, current) { dialog, which ->
-                smoothMotion.maxFps = rates[which]
-                preferences.edit().putInt(KEY_MAX_FPS, rates[which]).apply()
-                dialog.dismiss()
-                renderStatus(smoothMotion.status.value)
-                updateToolLabels()
-            }
+        showDarkMenu("目标帧率（屏幕 ${currentScreenHz()}Hz）", labels, current) { which ->
+            smoothMotion.maxFps = rates[which]
+            preferences.edit().putInt(KEY_MAX_FPS, rates[which]).apply()
+            renderStatus(smoothMotion.status.value)
+            updateToolLabels()
         }
     }
 
@@ -464,25 +462,22 @@ class PlayerActivity : ComponentActivity() {
     // ---- More ------------------------------------------------------------
 
     private fun showMoreMenu() {
-        val items = arrayOf(
+        val items = listOf(
             if (smoothMotion.enabled) "关闭补帧" else "开启补帧",
             "快进秒数（${seekStepMs / 1000} 秒）",
             "长按倍速（${boostSpeed}x）",
             "工具栏排序",
             "诊断",
         )
-        showDimless {
-            setTitle(R.string.more)
-            setItems(items) { _, which ->
-                when (which) {
-                    0 -> toggleSmoothMotion()
-                    1 -> showSeekStepMenu()
-                    2 -> showBoostSpeedMenu()
-                    3 -> showToolOrderPage()
-                    else -> {
-                        statusOverride = SmoothMotion.diagnose(this@PlayerActivity)
-                        renderStatus(smoothMotion.status.value)
-                    }
+        showDarkMenu("设置", items) { which ->
+            when (which) {
+                0 -> toggleSmoothMotion()
+                1 -> showSeekStepMenu()
+                2 -> showBoostSpeedMenu()
+                3 -> showToolOrderPage()
+                else -> {
+                    statusOverride = SmoothMotion.diagnose(this@PlayerActivity)
+                    renderStatus(smoothMotion.status.value)
                 }
             }
         }
@@ -510,22 +505,19 @@ class PlayerActivity : ComponentActivity() {
      */
     private fun showToolOrderPage() {
         val order = currentToolOrder()
-        val labels = order.map(::toolLabel).toTypedArray()
-        showDimless {
-            setTitle("工具栏排序（点一项上移）")
-            setItems(labels) { _, which ->
-                // Tapping a row moves it up one place; that is the whole
-                // interaction and it needs no second dialog.
-                if (which == 0) {
-                    toast("已经在最前")
-                    return@setItems
-                }
-                val moved = order.removeAt(which)
-                order.add(which - 1, moved)
-                applyToolOrder(order)
-                toast("「${toolLabel(moved)}」上移")
-                showToolOrderPage()
+        val labels = order.map(::toolLabel)
+        showDarkMenu("工具栏排序（点一项上移）", labels) { which ->
+            // Tapping a row moves it up one place; that is the whole
+            // interaction and it needs no second dialog.
+            if (which == 0) {
+                toast("已经在最前")
+                return@showDarkMenu
             }
+            val moved = order.removeAt(which)
+            order.add(which - 1, moved)
+            applyToolOrder(order)
+            toast("「${toolLabel(moved)}」上移")
+            showToolOrderPage()
         }
     }
 
@@ -564,13 +556,9 @@ class PlayerActivity : ComponentActivity() {
         val steps = intArrayOf(3, 5, 10, 15, 30)
         val labels = steps.map { "$it 秒" }
         val current = steps.indexOf(seekStepMs.toInt() / 1000).coerceAtLeast(0)
-        showDimless {
-            setTitle("快进 / 快退秒数")
-            setSingleChoiceItems(labels.toTypedArray(), current) { dialog, which ->
-                preferences.edit().putInt(KEY_SEEK_STEP, steps[which]).apply()
-                dialog.dismiss()
-                updateToolLabels()
-            }
+        showDarkMenu("快进 / 快退秒数", labels, current) { which ->
+            preferences.edit().putInt(KEY_SEEK_STEP, steps[which]).apply()
+            updateToolLabels()
         }
     }
 
@@ -578,13 +566,9 @@ class PlayerActivity : ComponentActivity() {
         val speeds = floatArrayOf(1.5f, 2f, 2.5f, 3f, 4f)
         val labels = speeds.map { "${it}x" }
         val current = speeds.indexOfFirst { it == boostSpeed }.coerceAtLeast(0)
-        showDimless {
-            setTitle("长按倍速播放")
-            setSingleChoiceItems(labels.toTypedArray(), current) { dialog, which ->
-                preferences.edit().putFloat(KEY_BOOST_SPEED, speeds[which]).apply()
-                dialog.dismiss()
-                updateToolLabels()
-            }
+        showDarkMenu("长按倍速播放", labels, current) { which ->
+            preferences.edit().putFloat(KEY_BOOST_SPEED, speeds[which]).apply()
+            updateToolLabels()
         }
     }
 
@@ -609,20 +593,17 @@ class PlayerActivity : ComponentActivity() {
             add(getString(R.string.subtitle_pick_file))
             addAll(embedded)
         }
-        showDimless {
-            setTitle(R.string.subtitle)
-            setItems(items.toTypedArray()) { _, which ->
-                when (which) {
-                    0 -> {
-                        externalSubtitle = null
-                        player.trackSelectionParameters = player.trackSelectionParameters
-                            .buildUpon()
-                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                            .build()
-                    }
-                    1 -> pickSubtitle.launch(arrayOf("*/*"))
-                    else -> selectEmbeddedSubtitle(which - 2)
+        showDarkMenu(getString(R.string.subtitle), items) { which ->
+            when (which) {
+                0 -> {
+                    externalSubtitle = null
+                    player.trackSelectionParameters = player.trackSelectionParameters
+                        .buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                        .build()
                 }
+                1 -> pickSubtitle.launch(arrayOf("*/*"))
+                else -> selectEmbeddedSubtitle(which - 2)
             }
         }
     }
@@ -669,20 +650,17 @@ class PlayerActivity : ComponentActivity() {
                 (format.label ?: format.language ?: "Track ${i + 1}").toString()
             }
         }
-        showDimless {
-            setTitle(R.string.audio_track)
-            setItems(names.toTypedArray()) { _, which ->
-                var remaining = which
-                for (group in groups) {
-                    if (remaining < group.length) {
-                        player.trackSelectionParameters = player.trackSelectionParameters
-                            .buildUpon()
-                            .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, remaining))
-                            .build()
-                        return@setItems
-                    }
-                    remaining -= group.length
+        showDarkMenu(getString(R.string.audio_track), names) { which ->
+            var remaining = which
+            for (group in groups) {
+                if (remaining < group.length) {
+                    player.trackSelectionParameters = player.trackSelectionParameters
+                        .buildUpon()
+                        .setOverrideForType(TrackSelectionOverride(group.mediaTrackGroup, remaining))
+                        .build()
+                    return@showDarkMenu
                 }
+                remaining -= group.length
             }
         }
     }
@@ -692,18 +670,16 @@ class PlayerActivity : ComponentActivity() {
     private fun showSpeedMenu() {
         val speeds = floatArrayOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f)
         val labels = speeds.map { if (it == 1f) "1x（正常）" else "${it}x" }
-        showDimless {
-            setTitle(R.string.speed)
-            setItems(labels.toTypedArray()) { _, which ->
-                val speed = speeds[which]
-                // setPlaybackSpeed does not rebuild the player; Smooth motion
-                // keeps outputting at the screen rate and simply gets more or
-                // fewer source frames per second to work from.
-                player.setPlaybackSpeed(speed)
-                // setPlaybackSpeed fires no status change, so repaint here.
-                renderStatus(smoothMotion.status.value)
-                updateToolLabels()
-            }
+        val current = speeds.indexOfFirst { it == player.playbackParameters.speed }.coerceAtLeast(0)
+        showDarkMenu(getString(R.string.speed), labels, current) { which ->
+            val speed = speeds[which]
+            // setPlaybackSpeed does not rebuild the player; Smooth motion
+            // keeps outputting at the screen rate and simply gets more or
+            // fewer source frames per second to work from.
+            player.setPlaybackSpeed(speed)
+            // setPlaybackSpeed fires no status change, so repaint here.
+            renderStatus(smoothMotion.status.value)
+            updateToolLabels()
         }
     }
 
@@ -717,15 +693,11 @@ class PlayerActivity : ComponentActivity() {
             AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH,
             AspectRatioFrameLayout.RESIZE_MODE_FIXED_HEIGHT,
         )
-        val labels = arrayOf("适应（保持比例）", "裁剪填满", "拉伸填满", "固定宽度", "固定高度")
+        val labels = listOf("适应（保持比例）", "裁剪填满", "拉伸填满", "固定宽度", "固定高度")
         val current = modes.indexOf(binding.playerView.resizeMode).coerceAtLeast(0)
-        showDimless {
-            setTitle(R.string.resize_mode)
-            setSingleChoiceItems(labels, current) { dialog, which ->
-                binding.playerView.resizeMode = modes[which]
-                preferences.edit().putInt(KEY_RESIZE, modes[which]).apply()
-                dialog.dismiss()
-            }
+        showDarkMenu(getString(R.string.resize_mode), labels, current) { which ->
+            binding.playerView.resizeMode = modes[which]
+            preferences.edit().putInt(KEY_RESIZE, modes[which]).apply()
         }
     }
 
@@ -738,26 +710,22 @@ class PlayerActivity : ComponentActivity() {
      * auto-rotate switch is off, which is the default on many phones.
      */
     private fun showOrientationMenu() {
-        val labels = arrayOf("自动旋转", "强制横屏", "强制竖屏")
+        val labels = listOf("自动旋转", "强制横屏", "强制竖屏")
         val current = when (requestedOrientation) {
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE -> 1
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT -> 2
             else -> 0
         }
-        showDimless {
-            setTitle("屏幕方向")
-            setSingleChoiceItems(labels, current) { dialog, which ->
-                applyOrientation(
-                    when (which) {
-                        1 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                        2 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-                        else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                    },
-                    persist = true,
-                )
-                dialog.dismiss()
-                updateToolLabels()
-            }
+        showDarkMenu("屏幕方向", labels, current) { which ->
+            applyOrientation(
+                when (which) {
+                    1 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    2 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                    else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                },
+                persist = true,
+            )
+            updateToolLabels()
         }
     }
 
@@ -1098,7 +1066,7 @@ class PlayerActivity : ComponentActivity() {
     private fun play(uri: Uri) {
         currentVideo = uri
         statusOverride = null
-        binding.titleText.text = uri.lastPathSegment?.substringAfterLast('/') ?: getString(R.string.app_name)
+        binding.titleText.text = displayNameOf(uri)
         // Build the folder playlist around this file, so prev/next and the
         // auto-next modes have something to move through.
         folderPlaylist = buildFolderPlaylist(uri)
@@ -1111,7 +1079,7 @@ class PlayerActivity : ComponentActivity() {
     private fun playCurrentItem() {
         val uri = folderPlaylist.getOrNull(playlistIndex) ?: currentVideo ?: return
         currentVideo = uri
-        binding.titleText.text = uri.lastPathSegment?.substringAfterLast('/') ?: getString(R.string.app_name)
+        binding.titleText.text = displayNameOf(uri)
         val item = MediaItem.Builder()
             .setUri(uri)
             .apply {
@@ -1349,13 +1317,9 @@ class PlayerActivity : ComponentActivity() {
             return
         }
         val names = folderPlaylist.map(::displayNameOf)
-        showDimless {
-            setTitle(R.string.playlist)
-            setSingleChoiceItems(names.toTypedArray(), playlistIndex) { dialog, which ->
-                playlistIndex = which
-                playCurrentItem()
-                dialog.dismiss()
-            }
+        showDarkMenu(getString(R.string.playlist), names, playlistIndex) { which ->
+            playlistIndex = which
+            playCurrentItem()
         }
     }
 
@@ -1423,16 +1387,37 @@ class PlayerActivity : ComponentActivity() {
     // ---- Dialogs and status ---------------------------------------------
 
     /**
-     * Shows a menu dialog with no dim behind it.
+     * XPlayer-style menu: a rounded dark card over the video, no dim behind it
+     * (a dim darkened the whole picture — the old bug).
      *
-     * The stock [AlertDialog] sets [WindowManager.LayoutParams.FLAG_DIM_BEHIND]
-     * with a 0.6 dim amount, which darkens the whole window — that is what
-     * made the picture look black while a menu was open.
+     * [checked] marks the current selection; -1 means plain action list.
      */
-    private fun showDimless(build: AlertDialog.Builder.() -> Unit) {
-        val dialog = AlertDialog.Builder(this).apply(build).create()
-        // A dialog is a deliberate interaction: keep the chrome up while it is
-        // open, or the user has to summon the menu again after every choice.
+    private fun showDarkMenu(
+        title: String,
+        items: List<String>,
+        checked: Int = -1,
+        onClick: (Int) -> Unit,
+    ) {
+        val view = layoutInflater.inflate(R.layout.dialog_dark_menu, null)
+        view.findViewById<TextView>(R.id.menuTitle).text = title
+        val rows = view.findViewById<LinearLayout>(R.id.menuRows)
+        val dialog = AlertDialog.Builder(this, R.style.PlayerDialog)
+            .setView(view)
+            .create()
+
+        items.forEachIndexed { index, label ->
+            val row = layoutInflater.inflate(R.layout.item_dark_menu_row, rows, false) as TextView
+            row.text = label
+            if (index == checked) {
+                row.setTextColor(0xFF56C8FF.toInt())
+            }
+            row.setOnClickListener {
+                dialog.dismiss()
+                onClick(index)
+            }
+            rows.addView(row)
+        }
+
         ui.removeCallbacks(hideChrome)
         dialog.setOnShowListener { undim(dialog) }
         dialog.setOnDismissListener {
@@ -1448,6 +1433,8 @@ class PlayerActivity : ComponentActivity() {
         dialog.window?.let { w ->
             w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             w.setDimAmount(0f)
+            // Let the rounded background show instead of a rectangle window.
+            w.setBackgroundDrawableResource(android.R.color.transparent)
         }
     }
 
