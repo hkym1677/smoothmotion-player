@@ -71,7 +71,7 @@
 
 调试签名构建，需在开发者选项中允许安装未知来源应用。
 
-1. 从上方链接下载 `SmoothMotionPlayer-v0.1.0.apk`（Release 页面匿名可下，无需 GitHub 账号）
+1. 从上方链接下载 `SmoothMotionPlayer-v0.1.1.apk`（Release 页面匿名可下，无需 GitHub 账号）
 2. 若已装旧版，**先卸载**再装（不同构建的调试签名不同；`v0.1.0` 起包名为 `io.github.hkym1677.smoothmotion.player`）
 3. 打开 → 点「选视频」选择本地文件
 4. 状态行出现 `补帧：24 → 60 fps` 即表示生效
