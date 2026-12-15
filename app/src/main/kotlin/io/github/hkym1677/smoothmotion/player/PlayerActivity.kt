@@ -131,12 +131,6 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    /** True if [uri] still has a persisted read grant (survives the backup restore gap). */
-    private fun hasPersistedGrant(uri: Uri): Boolean =
-        contentResolver.persistedUriPermissions.any {
-            it.uri == uri && it.isReadPermission
-        }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityPlayerBinding.inflate(layoutInflater)
@@ -176,20 +170,17 @@ class PlayerActivity : ComponentActivity() {
         })
         renderStatus(smoothMotion.status.value)
 
-        // 4. Play whatever we were handed, or the last video.
+        // 4. Only play what we were handed. The library screen is the entry
+        //    point now; opening the player without a video means something
+        //    launched us wrong, so fall back to the library instead of
+        //    silently resuming the last file.
         val fromIntent = intent?.data
-        val last = preferences.getString(KEY_LAST_URI, null)?.let(Uri::parse)
-        // A backup restore carries the URI string but not the system grant, so
-        // check it is still valid before trying to open it.
-        val restore = when {
-            fromIntent != null -> fromIntent
-            last != null && hasPersistedGrant(last) -> last
-            else -> {
-                if (last != null) preferences.edit().remove(KEY_LAST_URI).apply()
-                null
-            }
+        if (fromIntent == null) {
+            startActivity(Intent(this, LibraryActivity::class.java))
+            finish()
+            return
         }
-        (restore)?.let(::play)
+        play(fromIntent)
     }
 
     /** Asks for the storage permission the folder playlist needs; ignores the answer. */

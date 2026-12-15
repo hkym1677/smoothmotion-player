@@ -31,4 +31,14 @@
     <string name="no_audio_tracks">这个视频没有音轨</string>
     <string name="subtitle_off">关闭字幕</string>
     <string name="subtitle_pick_file">选外挂字幕文件</string>
+
+    <!-- Video library home screen -->
+    <string name="library_title">视频</string>
+    <string name="library_empty">还没有找到视频</string>
+    <string name="library_empty_hint">点右下角「选择文件」手动挑一个\n或者授予存储权限后自动扫描</string>
+    <string name="library_permission_request">授予读取权限后，这里会列出手机上的视频</string>
+    <string name="library_grant">授予权限</string>
+    <string name="library_pick_file">选择文件</string>
+    <string name="library_search_hint">搜索视频名</string>
+    <string name="library_count">%1$d 个视频</string>
 </resources>
