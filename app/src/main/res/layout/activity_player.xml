@@ -270,23 +270,33 @@
                     android:id="@+id/positionText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:minWidth="44dp"
                     android:text="00:00"
-                    android:textColor="#FFFFFFFF"
+                    android:textColor="#E6FFFFFF"
                     android:textSize="12sp" />
 
                 <SeekBar
                     android:id="@+id/seekBar"
                     android:layout_width="0dp"
-                    android:layout_height="wrap_content"
+                    android:layout_height="32dp"
                     android:layout_weight="1"
-                    android:paddingHorizontal="8dp" />
+                    android:maxHeight="3dp"
+                    android:minHeight="3dp"
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp"
+                    android:progressDrawable="@drawable/seek_track"
+                    android:splitTrack="false"
+                    android:thumb="@drawable/seek_thumb"
+                    android:thumbOffset="0dp" />
 
                 <TextView
                     android:id="@+id/durationText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:minWidth="44dp"
                     android:text="00:00"
-                    android:textColor="#FFFFFFFF"
+                    android:textColor="#E6FFFFFF"
                     android:textSize="12sp" />
             </LinearLayout>
 
